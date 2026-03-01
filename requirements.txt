@@ -1,0 +1,6 @@
+calendar_view==2.5.1
+calplot==0.1.7.5
+icalendar==7.0.1
+matplotlib==3.10.8
+pandas==3.0.1
+typer==0.24.0

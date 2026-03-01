@@ -1,0 +1,6 @@
+[project]
+name = "local_calendar"
+version = "0.1.0"
+
+[project.scripts]
+lcal = "local_calendar.__main__:app"
