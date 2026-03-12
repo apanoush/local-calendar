@@ -1,6 +1,15 @@
 [project]
 name = "local_calendar"
 version = "0.1.0"
+dependencies = [
+    "calplot>=0.1.7.5",
+    "datetime>=6.0",
+    "icalendar>=7.0.3",
+    "matplotlib>=3.10.8",
+    "pandas>=3.0.1",
+    "pillow>=12.1.1",
+    "typer>=0.24.1",
+]
 
 [project.scripts]
 lcal = "local_calendar.__main__:app"

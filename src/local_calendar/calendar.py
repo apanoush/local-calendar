@@ -5,8 +5,8 @@
 
 import pandas as pd, os, sys, re
 from enum import Enum
-
-from pandas.io.pytables import date
+from datetime import datetime, timedelta
+from PIL import Image, ImageFont, ImageDraw
 
 from .datetime_compression import compress_iso_interval, decompress_iso_interval
 
@@ -40,9 +40,15 @@ class Calendar:
             sys.exit()
         return df
 
-    def _decompress_datetime(self) -> pd.DataFrame:
+    def _decompress_datetime(self, convert_to_datetime:bool = False) -> pd.DataFrame:
         df = self.df.copy()
         df[["start_time", "end_time"]] = pd.DataFrame(df["datetime"].apply(decompress_iso_interval).to_list())
+
+        if convert_to_datetime:
+            df["start_time"] = pd.to_datetime(df["start_time"], format="ISO8601")
+            df["end_time"] = pd.to_datetime(df["end_time"], errors='coerce')
+            df["end_time"] = df["end_time"].fillna(df["start_time"] + pd.Timedelta(hours=1))
+
         return df
 
     def print_df(self, interval: Interval | None = None) -> None:
@@ -215,9 +221,9 @@ class Calendar:
 
         return self.df.loc[indices["index"]]
         
-    def generate_weekly_image(self, week_start: datetime | None = None, output_path: str = "weekly_calendar.png"):
+    def generate_weekly_image(self, week_start: datetime | None = None, output_path: str | None = None):
 
-        df = self._decompress_datetime()
+        df = self._decompress_datetime(convert_to_datetime=True)
 
         if week_start is None:
             week_start = datetime.now() - timedelta(days=datetime.now().weekday())
@@ -227,9 +233,10 @@ class Calendar:
         
         events_by_day = {d.strftime("%Y-%m-%d"): [] for d in week_dates}
 
-        for event in all_events:
-            if event["date"] in events_by_day:
-                events_by_day[event["date"]].append(event)
+        df["start_date"] =df["start_time"].dt.strftime("%Y-%m-%d")
+        for _, event in df.iterrows():
+            if event["start_date"] in events_by_day:
+                events_by_day[event["start_date"]].append(event)
 
         width, height = 1200, 800
         img = Image.new("RGB", (width, height), color="white")
@@ -268,8 +275,8 @@ class Calendar:
                 bg_color = "#ecf0f1"
                 draw.rectangle([(x + 5, y), (x + col_width - 5, y + row_height - 5)], fill=bg_color, outline="#bdc3c7")
                 
-                time_str = event["time"] + " " if event["time"] else ""
-                text = f"{time_str}{event['title'][:15]}"
+                time_str = event["start_time"].strftime("%H:%M") + " - " + event["end_time"].strftime("%H:%M") + " " if event["start_time"] else ""
+                text = f"{time_str}{event['event'][:15]}"
                 draw.text((x + 10, y + 5), text, fill="#2c3e50", font=font)
                 
                 y += row_height
@@ -279,7 +286,9 @@ class Calendar:
         draw.line([(0, 60), (width, 60)], fill="#bdc3c7", width=2)
         draw.line([(0, height - 20), (width, height - 20)], fill="#bdc3c7", width=2)
 
-        img.save(output_path)
-        print(f"Weekly calendar saved to: {output_path}")
-        self.open_image(output_path)
+        if output_path is not None:
+            img.save(output_path)
+            print(f"Weekly calendar saved to: {output_path}")
+        img.show()
+        #self.open_image(output_path)
 

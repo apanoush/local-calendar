@@ -35,7 +35,7 @@ def add_ics_to_calendar(
 def visualize():
 
     cal = load_calendar()
-    cal.visualize_calendar()
+    cal.generate_weekly_image()
 
 @app.command("heatmap")
 def heatmap():
