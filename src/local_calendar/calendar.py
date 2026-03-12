@@ -40,6 +40,11 @@ class Calendar:
             sys.exit()
         return df
 
+    def _decompress_datetime(self) -> pd.DataFrame:
+        df = self.df.copy()
+        df[["start_time", "end_time"]] = pd.DataFrame(df["datetime"].apply(decompress_iso_interval).to_list())
+        return df
+
     def print_df(self, interval: Interval | None = None) -> None:
         
         if interval is None:
@@ -102,8 +107,10 @@ class Calendar:
 
     def visualize_calendar(self) -> None:
 
-        df = self.df
-        df[["start_time", "end_time"]] = pd.DataFrame(df["datetime"].apply(decompress_iso_interval).to_list())
+        #df = self.df
+        #df[["start_time", "end_time"]] = pd.DataFrame(df["datetime"].apply(decompress_iso_interval).to_list())
+
+        df = self._decompress_datetime()
 
         df["start_time"] = pd.to_datetime(df["start_time"], format="ISO8601")
         df["end_time"] = pd.to_datetime(df["end_time"], errors='coerce')
@@ -208,5 +215,71 @@ class Calendar:
 
         return self.df.loc[indices["index"]]
         
+    def generate_weekly_image(self, week_start: datetime | None = None, output_path: str = "weekly_calendar.png"):
 
+        df = self._decompress_datetime()
+
+        if week_start is None:
+            week_start = datetime.now() - timedelta(days=datetime.now().weekday())
+        week_start = week_start.replace(hour=0, minute=0, second=0, microsecond=0)
+
+        week_dates = [week_start + timedelta(days=i) for i in range(7)]
+        
+        events_by_day = {d.strftime("%Y-%m-%d"): [] for d in week_dates}
+
+        for event in all_events:
+            if event["date"] in events_by_day:
+                events_by_day[event["date"]].append(event)
+
+        width, height = 1200, 800
+        img = Image.new("RGB", (width, height), color="white")
+        draw = ImageDraw.Draw(img)
+
+        try:
+            title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 24)
+            header_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
+            font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 12)
+        except:
+            title_font = ImageFont.load_default()
+            header_font = ImageFont.load_default()
+            font = ImageFont.load_default()
+
+        draw.rectangle([(0, 0), (width, 60)], fill="#2c3e50")
+        title = f"Week of {week_start.strftime('%B %d, %Y')}"
+        draw.text((width // 2 - 100, 15), title, fill="white", font=title_font)
+
+        day_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        col_width = width // 7
+        
+        for i, (date, day_name) in enumerate(zip(week_dates, day_names)):
+            x = i * col_width
+            header_color = "#3498db" if i < 5 else "#9b59b6"
+            draw.rectangle([(x, 60), (x + col_width, 100)], fill=header_color)
+            day_str = f"{day_name}\n{date.strftime('%m/%d')}"
+            draw.text((x + 10, 65), day_str, fill="white", font=header_font)
+
+        max_events = max(len(evts) for evts in events_by_day.values())
+        row_height = min(60, (height - 120) // max(max_events, 1))
+
+        for i, (date_str, events) in enumerate(events_by_day.items()):
+            x = i * col_width
+            y = 110
+            for event in events:
+                bg_color = "#ecf0f1"
+                draw.rectangle([(x + 5, y), (x + col_width - 5, y + row_height - 5)], fill=bg_color, outline="#bdc3c7")
+                
+                time_str = event["time"] + " " if event["time"] else ""
+                text = f"{time_str}{event['title'][:15]}"
+                draw.text((x + 10, y + 5), text, fill="#2c3e50", font=font)
+                
+                y += row_height
+
+        for i in range(1, 7):
+            draw.line([(i * col_width, 60), (i * col_width, height - 20)], fill="#bdc3c7", width=2)
+        draw.line([(0, 60), (width, 60)], fill="#bdc3c7", width=2)
+        draw.line([(0, height - 20), (width, height - 20)], fill="#bdc3c7", width=2)
+
+        img.save(output_path)
+        print(f"Weekly calendar saved to: {output_path}")
+        self.open_image(output_path)
 
